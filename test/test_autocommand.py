@@ -56,8 +56,6 @@ def patched_autoasync():
             autocommand_module,
             'autoasync',
             create=True) as autoasync:
-        if sys.version_info < (3, 4):
-            autoasync.side_effect = NameError('autoasync')
 
         yield autoasync
 
