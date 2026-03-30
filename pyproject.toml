@@ -21,4 +21,4 @@ classifiers = [
 
 [project.urls]
 "Homepage" = "https://github.com/Lucretiel/autocommand"
-"Bug Tracker" = "https://github.com/Lucretiel/autocommand/issues"
+"Issue Tracker" = "https://github.com/Lucretiel/autocommand/issues"
