@@ -4,7 +4,7 @@ from autocommand.autoparse import AnnotationError
 
 @pytest.mark.parametrize("type_object", [
     int,
-    lambda value: "FACTORY({})".format(value)
+    lambda value: f"FACTORY({value})"
 ])
 def test_all_annotation_types(check_parse, check_help_text, type_object):
     #  type_object is either `int` or a factory function that converts "str" to
