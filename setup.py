@@ -13,7 +13,7 @@ setup(
     ],
     package_dir={'': 'src'},
     platforms='any',
-    license='LGPLv3',
+    license='"LGPL-3.0-only',
     author='Nathan West',
     url='https://github.com/Lucretiel/autocommand',
     description='A library to create a command-line program from a function',
@@ -21,7 +21,6 @@ setup(
     classifiers=[
         'Development Status :: 6 - Mature',
         'Intended Audience :: Developers',
-        'License :: OSI Approved :: GNU Lesser General Public License v3 (LGPLv3)',
         'Programming Language :: Python',
         'Programming Language :: Python :: 3',
         'Programming Language :: Python :: 3 :: Only',
