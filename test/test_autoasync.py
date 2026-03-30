@@ -197,7 +197,7 @@ def test_run_forever_func(context_loop):
     assert retrieved_value
 
 
-def test_defered_loop(context_loop, new_loop):
+def test_deferred_loop(context_loop, new_loop):
     '''
     Test that, if a new event loop is installed with set_event_loop AFTER the
     autoasync decorator is applied (and no loop= is explicitly given to

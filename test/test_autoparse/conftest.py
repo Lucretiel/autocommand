@@ -10,7 +10,7 @@ def check_parse():
     def check_parse_impl(function, *args, add_nos=False, **kwargs):
         '''
         Helper for generalized parser testing. This function takes a function,
-        a set of positional arguments, and a set of keyword argumnets. It
+        a set of positional arguments, and a set of keyword arguments. It
         creates an argparse parser using `autocommand.autoparse:make_parser` on
         the signature of the provided function. It then parses the positional
         arguments using this parser, and asserts that the returned set of
