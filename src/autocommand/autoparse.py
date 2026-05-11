@@ -24,12 +24,24 @@ from functools import wraps
 from io import IOBase
 from autocommand.errors import AutocommandError
 
+try:
+    from typing import get_args, get_origin
+except ImportError:
+    def get_args(annotation):
+        return getattr(annotation, '__args__', ())
+
+    def get_origin(annotation):
+        return getattr(annotation, '__origin__', None)
+
 
 _empty = Parameter.empty
 
 
 class AnnotationError(AutocommandError):
-    '''Annotation error: annotation must be a string, type, or tuple of both'''
+    '''
+    Annotation error: annotation must be a string, type, tuple of both, or
+    typing.Annotated using string/callable metadata
+    '''
 
 
 class PositionalArgError(AutocommandError):
@@ -54,6 +66,46 @@ class TooManySplitsError(DocstringError):
     '''
 
 
+def _get_annotated(annotation):
+    metadata = getattr(annotation, '__metadata__', None)
+    if metadata is not None:
+        return annotation.__origin__, metadata
+
+    origin = get_origin(annotation)
+    if getattr(origin, '__qualname__', None) == 'Annotated':
+        annotated_args = get_args(annotation)
+        return annotated_args[0], annotated_args[1:]
+
+    return None
+
+
+def _get_annotated_type_description(annotation):
+    type_hint, metadata = _get_annotated(annotation)
+
+    arg_type = type_hint if callable(type_hint) else None
+    description = None
+    metadata_type = None
+
+    for item in metadata:
+        if callable(item):
+            if metadata_type is not None:
+                raise AnnotationError(annotation)
+            metadata_type = item
+        elif isinstance(item, str):
+            if description is not None:
+                raise AnnotationError(annotation)
+            description = item
+        else:
+            raise AnnotationError(annotation)
+
+    if metadata_type is not None:
+        arg_type = metadata_type
+    elif arg_type is None:
+        raise AnnotationError(annotation)
+
+    return arg_type, description
+
+
 def _get_type_description(annotation):
     '''
     Given an annotation, return the (type, description) for the parameter.
@@ -62,6 +114,8 @@ def _get_type_description(annotation):
     '''
     if annotation is _empty:
         return None, None
+    elif _get_annotated(annotation) is not None:
+        return _get_annotated_type_description(annotation)
     elif callable(annotation):
         return annotation, None
     elif isinstance(annotation, str):
