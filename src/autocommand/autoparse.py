@@ -22,6 +22,17 @@ from argparse import ArgumentParser
 from contextlib import contextmanager
 from functools import wraps
 from io import IOBase
+try:
+    from typing import Annotated as _Annotated, get_args, get_origin
+except ImportError:
+    _Annotated = None
+
+    def get_args(annotation):
+        return getattr(annotation, '__args__', ())
+
+    def get_origin(annotation):
+        return getattr(annotation, '__origin__', None)
+
 from autocommand.errors import AutocommandError
 
 
@@ -29,7 +40,10 @@ _empty = Parameter.empty
 
 
 class AnnotationError(AutocommandError):
-    '''Annotation error: annotation must be a string, type, or tuple of both'''
+    '''
+    Annotation error: annotation must be a string, type, tuple of both, or
+    Annotated[type, ...] with string, callable, or tuple metadata.
+    '''
 
 
 class PositionalArgError(AutocommandError):
@@ -54,6 +68,44 @@ class TooManySplitsError(DocstringError):
     '''
 
 
+def _split_annotated(annotation):
+    origin = get_origin(annotation)
+    if _Annotated is not None and origin is _Annotated:
+        args = get_args(annotation)
+        return args[0], args[1:]
+
+    metadata = getattr(annotation, '__metadata__', None)
+    if metadata is not None:
+        return annotation.__origin__, metadata
+
+    return None
+
+
+def _merge_type_description(annotation, current_type, current_description,
+                            has_metadata_type):
+    arg_type, description = _get_type_description(annotation)
+    if arg_type is not None:
+        if has_metadata_type:
+            raise AnnotationError(annotation)
+        current_type = arg_type
+        has_metadata_type = True
+    if description is not None:
+        if current_description is not None:
+            raise AnnotationError(annotation)
+        current_description = description
+    return current_type, current_description, has_metadata_type
+
+
+def _get_annotated_type_description(annotation):
+    base_annotation, metadata = _split_annotated(annotation)
+    arg_type, description = _get_type_description(base_annotation)
+    has_metadata_type = False
+    for item in metadata:
+        arg_type, description, has_metadata_type = _merge_type_description(
+            item, arg_type, description, has_metadata_type)
+    return arg_type, description
+
+
 def _get_type_description(annotation):
     '''
     Given an annotation, return the (type, description) for the parameter.
@@ -62,6 +114,8 @@ def _get_type_description(annotation):
     '''
     if annotation is _empty:
         return None, None
+    elif _split_annotated(annotation) is not None:
+        return _get_annotated_type_description(annotation)
     elif callable(annotation):
         return annotation, None
     elif isinstance(annotation, str):

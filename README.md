@@ -56,6 +56,23 @@ def net_client(host, port: int):
 
 Autocommand will catch `TypeErrors` raised by the type during argument parsing, so you can supply a callable and do some basic argument validation as well.
 
+If the callable is not the value's real type, prefer `typing.Annotated` so
+static type checkers can still see the intended type:
+
+```python
+from typing import Annotated
+
+def positive_int(value):
+    value = int(value)
+    if value <= 0:
+        raise ValueError(value)
+    return value
+
+@autocommand(__name__)
+def net_client(host, port: Annotated[int, positive_int]):
+    ...
+```
+
 ### Trailing Arguments
 
 You can add a `*args` parameter to your function to give it trailing arguments. The command will collect 0 or more trailing arguments and supply them to `args` as a tuple. If a type annotation is supplied, the type is applied to each argument.
@@ -254,6 +271,18 @@ def copy_net(
     # Left as an exercise to the reader
 ```
 
+`typing.Annotated` can also carry descriptions and parser callables:
+
+```python
+from typing import Annotated
+
+@autocommand(__name__)
+def copy_net(
+    infile: Annotated[str, "The name of the file to send"],
+    port: Annotated[int, (positive_int, "The port to connect to")]):
+    ...
+```
+
 ### Decorators and wrappers
 
 Autocommand automatically follows wrapper chains created by `@functools.wraps`. This means that you can apply other wrapping decorators to your main function, and autocommand will still correctly detect the signature.
@@ -377,7 +406,7 @@ If the function is called with no arguments, `sys.argv[1:]` is used. This is to 
 
 - There are a few possible exceptions that `autocommand` can raise. All of them derive from `autocommand.AutocommandError`.
 
-  - If an invalid annotation is given (that is, it isn't a `type`, `str`, `(type, str)`, or `(str, type)`, an `AnnotationError` is raised. The `type` may be any callable, as described in the `Types`_ section.
+  - If an invalid annotation is given (that is, it isn't a `type`, `str`, `(type, str)`, `(str, type)`, or `typing.Annotated` using those forms as metadata), an `AnnotationError` is raised. The `type` may be any callable, as described in the `Types`_ section.
   - If the function has a `**kwargs` parameter, a `KWargError` is raised.
   - If, somehow, the function has a positional-only parameter, a `PositionalArgError` is raised. This means that the argument doesn't have a name, which is currently not possible with a plain `def` or `lambda`, though many built-in functions have this kind of parameter.
 

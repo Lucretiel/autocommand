@@ -1,6 +1,11 @@
 import pytest
 from autocommand.autoparse import AnnotationError
 
+try:
+    from typing import Annotated
+except ImportError:
+    Annotated = None
+
 
 @pytest.mark.parametrize("type_object", [
     int,
@@ -46,3 +51,49 @@ def test_bad_annotation(bad_annotation, check_parse):
 
     with pytest.raises(AnnotationError):
         check_parse(func)
+
+
+@pytest.mark.skipif(
+    Annotated is None,
+    reason='typing.Annotated is unavailable on this Python version')
+def test_annotated_annotation_types(check_parse, check_help_text):
+    def factory(value):
+        return "FACTORY({})".format(value)
+
+    def func(
+        typed_arg: Annotated[int, "typed_arg description"],
+        factory_arg: Annotated[str, factory],
+        note_factory: Annotated[str, "factory description", factory],
+        tuple_metadata: Annotated[str, (factory, "tuple description")]):
+        pass
+
+    check_help_text(
+        lambda: check_parse(func, '-h'),
+        "typed_arg description",
+        "factory description",
+        "tuple description")
+
+    check_parse(
+        func,
+        "1", "2", "3", "4",
+        typed_arg=1,
+        factory_arg="FACTORY(2)",
+        note_factory="FACTORY(3)",
+        tuple_metadata="FACTORY(4)")
+
+
+@pytest.mark.skipif(
+    Annotated is None,
+    reason='typing.Annotated is unavailable on this Python version')
+def test_bad_annotated_metadata(check_parse):
+    def check_bad(annotation):
+        def func(arg: annotation):
+            pass
+
+        with pytest.raises(AnnotationError):
+            check_parse(func)
+
+    check_bad(Annotated[int, object()])
+    check_bad(Annotated[int, "first description", "second description"])
+    check_bad(Annotated[int, int, float])
+    check_bad(Annotated[int, (int, "first"), (float, "second")])
