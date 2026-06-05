@@ -16,6 +16,14 @@
 # along with autocommand.  If not, see <http://www.gnu.org/licenses/>.
 
 import sys
+try:
+    from typing import Annotated
+except ImportError:
+    Annotated = None
+try:
+    from typing import get_args, get_origin
+except ImportError:
+    get_args = get_origin = None
 from re import compile as compile_regex
 from inspect import signature, getdoc, Parameter
 from argparse import ArgumentParser
@@ -54,6 +62,69 @@ class TooManySplitsError(DocstringError):
     '''
 
 
+def _is_annotated(annotation):
+    '''
+    Return True if annotation is a typing.Annotated alias.
+    '''
+    if get_origin is not None and get_origin(annotation) is Annotated:
+        return True
+
+    return (
+        hasattr(annotation, '__origin__')
+        and hasattr(annotation, '__metadata__')
+    )
+
+
+def _get_annotated_args(annotation):
+    '''
+    Return the base annotation and metadata from a typing.Annotated alias.
+    '''
+    if get_args is not None:
+        args = get_args(annotation)
+        if args:
+            return args
+
+    try:
+        return (annotation.__origin__,) + annotation.__metadata__
+    except AttributeError as e:
+        raise AnnotationError(annotation) from e
+
+
+def _get_annotated_type_description(annotation):
+    '''
+    Return the (type, description) for a typing.Annotated alias.
+
+    The base annotation remains the fallback parser type, while supported
+    metadata entries may provide an autocommand parser and/or description.
+    Unsupported metadata is ignored so Annotated can still carry metadata for
+    other tools.
+    '''
+    base_annotation, *metadata = _get_annotated_args(annotation)
+    arg_type, description = _get_type_description(base_annotation)
+    metadata_type = None
+
+    for item in metadata:
+        try:
+            item_type, item_description = _get_type_description(item)
+        except AnnotationError:
+            continue
+
+        if item_type is not None:
+            if metadata_type is not None:
+                raise AnnotationError(annotation)
+            metadata_type = item_type
+
+        if item_description is not None:
+            if description is not None:
+                raise AnnotationError(annotation)
+            description = item_description
+
+    if metadata_type is not None:
+        arg_type = metadata_type
+
+    return arg_type, description
+
+
 def _get_type_description(annotation):
     '''
     Given an annotation, return the (type, description) for the parameter.
@@ -62,6 +133,8 @@ def _get_type_description(annotation):
     '''
     if annotation is _empty:
         return None, None
+    elif _is_annotated(annotation):
+        return _get_annotated_type_description(annotation)
     elif callable(annotation):
         return annotation, None
     elif isinstance(annotation, str):

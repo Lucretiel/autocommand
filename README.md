@@ -254,6 +254,23 @@ def copy_net(
     # Left as an exercise to the reader
 ```
 
+You can also use `typing.Annotated` to keep a normal type hint while adding
+autocommand metadata:
+
+```python
+from typing import Annotated  # or typing_extensions.Annotated on older Python
+
+@autocommand(__name__)
+def copy_net(
+    infile: Annotated[str, 'The name of the file to send'],
+    port: Annotated[int, 'The port to connect to']):
+
+    '''
+    Copy a file over raw TCP to a remote destination.
+    '''
+    # Left as an exercise to the reader
+```
+
 ### Decorators and wrappers
 
 Autocommand automatically follows wrapper chains created by `@functools.wraps`. This means that you can apply other wrapping decorators to your main function, and autocommand will still correctly detect the signature.
@@ -377,7 +394,7 @@ If the function is called with no arguments, `sys.argv[1:]` is used. This is to 
 
 - There are a few possible exceptions that `autocommand` can raise. All of them derive from `autocommand.AutocommandError`.
 
-  - If an invalid annotation is given (that is, it isn't a `type`, `str`, `(type, str)`, or `(str, type)`, an `AnnotationError` is raised. The `type` may be any callable, as described in the `Types`_ section.
+  - If an invalid annotation is given (that is, it isn't a `type`, `str`, `(type, str)`, `(str, type)`, or supported `typing.Annotated` metadata), an `AnnotationError` is raised. The `type` may be any callable, as described in the `Types`_ section.
   - If the function has a `**kwargs` parameter, a `KWargError` is raised.
   - If, somehow, the function has a positional-only parameter, a `PositionalArgError` is raised. This means that the argument doesn't have a name, which is currently not possible with a plain `def` or `lambda`, though many built-in functions have this kind of parameter.
 
