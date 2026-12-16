@@ -15,12 +15,13 @@
 # You should have received a copy of the GNU Lesser General Public License
 # along with autocommand.  If not, see <http://www.gnu.org/licenses/>.
 
+import __future__
 import sys
 from re import compile as compile_regex
-from inspect import signature, getdoc, Parameter
+from inspect import signature, getdoc, unwrap, Parameter
 from argparse import ArgumentParser
 from contextlib import contextmanager
-from functools import wraps
+from functools import partial, wraps
 from io import IOBase
 from autocommand.errors import AutocommandError
 
@@ -229,6 +230,40 @@ def parse_docstring(docstring):
         raise TooManySplitsError()
 
 
+def _get_annotation_target(func):
+    target = unwrap(func)
+    if isinstance(target, partial):
+        target = unwrap(target.func)
+    if not hasattr(target, '__code__'):
+        target = unwrap(target.__call__)
+    return target
+
+
+def _resolve_postponed_annotations(func, func_sig):
+    '''
+    Resolve PEP 563 stringified parameter annotations when `func` was
+    compiled with `from __future__ import annotations`.
+    '''
+    target = _get_annotation_target(func)
+    code = getattr(target, '__code__', None)
+    co_flags = getattr(code, 'co_flags', None)
+    flag = __future__.annotations.compiler_flag
+    if not isinstance(co_flags, int) or not (co_flags & flag):
+        return func_sig
+
+    globalns = getattr(target, '__globals__', {})
+    params = []
+    changed = False
+    for param in func_sig.parameters.values():
+        if isinstance(param.annotation, str):
+            param = param.replace(
+                annotation=eval(param.annotation, globalns))
+            changed = True
+        params.append(param)
+
+    return func_sig.replace(parameters=params) if changed else func_sig
+
+
 def autoparse(
         func=None, *,
         description=None,
@@ -281,6 +316,7 @@ def autoparse(
     docstr_description, docstr_epilog = parse_docstring(getdoc(func))
 
     if parser is None:
+        func_sig = _resolve_postponed_annotations(func, func_sig)
         parser = make_parser(
             func_sig,
             description or docstr_description,
